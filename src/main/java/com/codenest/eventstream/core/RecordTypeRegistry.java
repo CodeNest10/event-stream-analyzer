@@ -1,5 +1,6 @@
 package com.codenest.eventstream.core;
 
+import com.codenest.eventstream.types.access.AccessRecordModule;
 import com.codenest.eventstream.types.device.DeviceEventModule;
 import com.codenest.eventstream.types.sensor.SensorReadingModule;
 import java.util.ArrayList;
@@ -20,7 +21,8 @@ public final class RecordTypeRegistry {
     public static RecordTypeRegistry withDefaults() {
         return new RecordTypeRegistry()
                 .register(new SensorReadingModule())
-                .register(new DeviceEventModule());
+                .register(new DeviceEventModule())
+                .register(new AccessRecordModule());
     }
 
     public RecordTypeRegistry register(RecordTypeModule module) {

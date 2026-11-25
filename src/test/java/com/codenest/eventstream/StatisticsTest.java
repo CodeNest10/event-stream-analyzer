@@ -35,8 +35,21 @@ class StatisticsTest {
     }
 
     @Test
-    @DisplayName("a single value is its own median")
+    @DisplayName("nearest-rank percentile uses index ceil(p/100*N)-1")
+    void nearestRankPercentile() {
+        List<Long> values = List.of(10L, 20L, 30L, 40L, 50L, 60L, 70L, 80L, 90L, 100L);
+        assertEquals(50L, Statistics.nearestRankPercentile(values, 50));
+        assertEquals(90L, Statistics.nearestRankPercentile(values, 90));
+        assertEquals(100L, Statistics.nearestRankPercentile(values, 99));
+        assertEquals(10L, Statistics.nearestRankPercentile(values, 1));
+        assertEquals(7L, Statistics.nearestRankPercentile(List.of(7L, 9L), 0));
+        assertEquals(7L, Statistics.nearestRankPercentile(List.of(7L, 9L), 1));
+    }
+
+    @Test
+    @DisplayName("percentiles and median on a single value collapse to that value")
     void singleValue() {
+        assertEquals(42L, Statistics.nearestRankPercentile(List.of(42L), 99));
         assertEquals(42.0, Statistics.median(List.of(42.0)), 1e-9);
     }
 
@@ -45,6 +58,8 @@ class StatisticsTest {
     void emptyInputRejected() {
         assertThrows(IllegalArgumentException.class, () -> Statistics.mean(List.of()));
         assertThrows(IllegalArgumentException.class, () -> Statistics.median(List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> Statistics.nearestRankPercentile(List.of(), 50));
     }
 
     @Test

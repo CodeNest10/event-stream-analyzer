@@ -44,6 +44,28 @@ public final class Statistics {
         return Math.sqrt(sumSquares / values.size());
     }
 
+    /**
+     * Nearest-rank percentile of an <em>already sorted</em> list: the value at index
+     * {@code ceil(p/100 * N) - 1}, clamped into range.
+     *
+     * <p>This deliberately differs from {@link #median(List)} for even-sized lists.
+     */
+    public static long nearestRankPercentile(List<Long> sortedValues, int percentile) {
+        requireNotEmpty(sortedValues);
+        if (percentile <= 0) {
+            return sortedValues.get(0);
+        }
+        int n = sortedValues.size();
+        int index = (int) Math.ceil(percentile / 100.0 * n) - 1;
+        if (index < 0) {
+            index = 0;
+        }
+        if (index > n - 1) {
+            index = n - 1;
+        }
+        return sortedValues.get(index);
+    }
+
     private static void requireNotEmpty(List<?> values) {
         if (values == null || values.isEmpty()) {
             throw new IllegalArgumentException("at least one value is required");
