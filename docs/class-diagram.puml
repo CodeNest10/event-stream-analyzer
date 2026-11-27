@@ -1,0 +1,157 @@
+@startuml Event Stream Analyzer
+title Event Stream Analyzer - Class Diagram
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+package cli {
+  class Main {
+    + {static} main(args : String[])
+    + {static} run(args : String[]) : int
+  }
+  class CliOptions {
+    - file : Path
+    - outputDirectory : Path
+    + {static} parse(args : String[]) : CliOptions
+  }
+  class CliException
+}
+
+package input <<Strategy: input format>> {
+  interface LineParser {
+    + parse(line : String) : Optional<ParsedRecord>
+    + formatName() : String
+  }
+  class KeyValueLineParser
+  class JsonLinesLineParser <<future>>
+  class ParsedRecord {
+    - fields : Map<String, String>
+    + has(key) : boolean
+    + hasAll(keys) : boolean
+    + getDouble(key) : Optional<Double>
+    + getLong(key) : Optional<Long>
+  }
+  LineParser <|.. KeyValueLineParser
+  LineParser <|.. JsonLinesLineParser
+  LineParser ..> ParsedRecord : creates
+}
+
+package core {
+  class AnalyzerEngine <<Chain of Responsibility driver>> {
+    + analyze(file : Path) : AnalysisResult
+    + analyze(source : Reader) : AnalysisResult
+  }
+  class AnalysisResult {
+    + resultFor(outputName) : Map<String, Object>
+    + linesRead() : long
+    + recordsClassified() : long
+    + linesSkipped() : long
+  }
+  interface Aggregator <<Chain of Responsibility link>> {
+    + accept(record : ParsedRecord) : boolean
+    + result() : Map<String, Object>
+  }
+  abstract class AbstractAggregator <<Template Method>> {
+    + {final} accept(record) : boolean
+    # {abstract} matches(record) : boolean
+    # {abstract} consume(record) : void
+  }
+  interface RecordTypeModule <<Factory>> {
+    + typeName() : String
+    + outputName() : String
+    + newAggregator() : Aggregator
+  }
+  class RecordTypeRegistry <<Registry>> {
+    + {static} withDefaults() : RecordTypeRegistry
+    + register(module) : RecordTypeRegistry
+    + modules() : List<RecordTypeModule>
+  }
+  Aggregator <|.. AbstractAggregator
+  RecordTypeModule ..> Aggregator : creates
+  RecordTypeRegistry o--> "1..*" RecordTypeModule
+  AnalyzerEngine --> RecordTypeRegistry
+  AnalyzerEngine --> LineParser
+  AnalyzerEngine --> "0..*" Aggregator : offers record to\nchain until consumed
+  AnalyzerEngine ..> AnalysisResult : produces
+}
+
+package types {
+  class SensorReadingAggregator
+  class SensorReadingModule
+  class DeviceEventAggregator
+  class DeviceEventModule
+  class AccessRecordAggregator
+  class AccessRecordModule
+  enum Severity {
+    CRITICAL
+    ERROR
+    WARN
+    INFO
+  }
+  enum AccessResult {
+    GRANTED
+    DENIED
+  }
+  class NetworkLogAggregator <<future>>
+  class NetworkLogModule <<future>>
+
+  AbstractAggregator <|-- SensorReadingAggregator
+  AbstractAggregator <|-- DeviceEventAggregator
+  AbstractAggregator <|-- AccessRecordAggregator
+  AbstractAggregator <|-- NetworkLogAggregator
+  RecordTypeModule <|.. SensorReadingModule
+  RecordTypeModule <|.. DeviceEventModule
+  RecordTypeModule <|.. AccessRecordModule
+  RecordTypeModule <|.. NetworkLogModule
+  SensorReadingModule ..> SensorReadingAggregator : creates
+  DeviceEventModule ..> DeviceEventAggregator : creates
+  AccessRecordModule ..> AccessRecordAggregator : creates
+  DeviceEventAggregator --> Severity
+  AccessRecordAggregator --> AccessResult
+}
+
+package stats {
+  class Statistics <<utility>> {
+    + {static} mean(values) : double
+    + {static} median(sorted) : double
+    + {static} populationStdDev(values) : double
+    + {static} nearestRankPercentile(sorted, p) : long
+  }
+  class Numbers <<utility>> {
+    + {static} round1(value : double) : Number
+  }
+}
+
+package output <<Strategy: output format>> {
+  interface ResultWriter {
+    + write(outDir, outputName, data)
+    + extension() : String
+  }
+  class JsonResultWriter
+  class CsvResultWriter <<future>>
+  class JsonWriter <<utility>> {
+    + {static} toPrettyJson(value) : String
+  }
+  ResultWriter <|.. JsonResultWriter
+  ResultWriter <|.. CsvResultWriter
+  JsonResultWriter ..> JsonWriter
+}
+
+Main --> CliOptions
+Main --> AnalyzerEngine
+Main --> RecordTypeRegistry
+Main --> ResultWriter
+Main ..> LineParser
+CliOptions ..> CliException : throws
+SensorReadingAggregator ..> Statistics
+SensorReadingAggregator ..> Numbers
+AccessRecordAggregator ..> Statistics
+
+note bottom of AnalyzerEngine
+  Streams the file line by line.
+  For each parsed record, walks the
+  aggregator chain; the first link that
+  returns true consumes it. No match ->
+  the line is skipped silently.
+end note
+@enduml

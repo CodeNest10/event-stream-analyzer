@@ -1,0 +1,835 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R /F4 4 0 R /F5 5 0 R >> >>
+endobj
+7 0 obj
+<< /Length 6125 >>
+stream
+BT 0.42 g /F1 8 Tf 1 0 0 1 531.16 37.60 Tm (page 1) Tj ET
+0 g
+BT 0.12 g /F2 20 Tf 1 0 0 1 56.00 718.00 Tm (Event Stream Analyzer - Design Document) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 695.32 Tm (Part I deliverable. The implementation is in src/main/java/com/codenest/eventstream/.) Tj ET
+0 g
+0.80 G 0.5 w [] 0 d 56.00 682.80 m 556.00 682.80 l S [] 0 d
+BT 0.12 g /F2 13.5 Tf 1 0 0 1 56.00 652.00 Tm (1. Problem statement) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 634.12 Tm (A smart building emits a continuous text log in which every line is one event, written as space-separated) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 620.92 Tm (key=value pairs \(values with spaces are quoted\). Three different kinds of event share that one file: sensor readings) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 607.72 Tm (\(a measurement under a sensor name\), device events \(a severity on a device\) and access records \(a badge attempt) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 594.52 Tm (by a user at a door\). Nothing on the line names its type - the type has to be inferred from which keys are present and) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 581.32 Tm (whether their values are valid. The log is also dirty: lines arrive corrupted, truncated, with keys missing or with text) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 568.12 Tm (where a number belongs.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 547.92 Tm (The job is a batch command-line tool that reads such a file, decides for each line which kind of event it is \(or) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 534.72 Tm (discards it, silently, if it is none of them\), accumulates a different set of statistics for each kind, and writes one) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 521.52 Tm (pretty-printed JSON file per kind - including an empty {} file for a kind that never appeared, so downstream) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 508.32 Tm (consumers can rely on the files existing.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 488.12 Tm (The requirement that shapes the design is not the arithmetic; it is change. The record types will grow \(network logs) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 474.92 Tm (are already anticipated\), the input format may become JSON Lines, and the output may have to be CSV as well as) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 461.72 Tm (JSON. So the real problem is: compute these aggregations and leave a structure where a new record type, a new) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 448.52 Tm (input format or a new output format is an addition rather than an edit. Concretely, the design target is that adding a) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 435.32 Tm (record type touches one registry line plus the new classes, and never the engine, the parser, the writer or any) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 422.12 Tm (existing record type.) Tj ET
+0 g
+0.80 G 0.5 w [] 0 d 56.00 409.60 m 556.00 409.60 l S [] 0 d
+BT 0.12 g /F2 13.5 Tf 1 0 0 1 56.00 378.80 Tm (2. Pattern selection) Tj ET
+0 g
+BT 0.12 g /F2 11 Tf 1 0 0 1 56.00 354.80 Tm (2.1 Chain of Responsibility - classification) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 338.92 Tm (Where: core/Aggregator is a chain link; core/AnalyzerEngine is the driver. The engine builds one aggregator per) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 325.72 Tm (registered record type and, for each parsed line, offers the record to each link in turn: accept\(record\) returns true) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 312.52 Tm (when that link recognised and consumed the record, and the walk stops. A record no link accepts falls off the end of) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 299.32 Tm (the chain and is skipped - which is exactly the required "skip malformed lines silently", with no special case for) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 286.12 Tm (it.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 265.92 Tm (Why it fits better than the simpler alternative: the obvious alternative is a classify\(\) method returning an enum,) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 252.72 Tm (followed by a switch that routes to the right aggregator. That central switch is precisely the giant if/else chain the) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 239.52 Tm (assignment warns against: it knows every record type, so every new type edits it, and the classification rules end) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 226.32 Tm (up split between the switch and the aggregator that owns them. In the chain, each record type states its own) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 213.12 Tm (admission rule next to the data it accumulates, and the engine names no record type at all.) Tj ET
+0 g
+BT 0.12 g /F2 11 Tf 1 0 0 1 56.00 186.80 Tm (2.2 Abstract Factory + Registry - record types) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 170.92 Tm (Where: core/RecordTypeModule exposes typeName\(\), outputName\(\) and newAggregator\(\); the three) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 157.72 Tm (implementations are SensorReadingModule, DeviceEventModule, AccessRecordModule.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 144.52 Tm (core/RecordTypeRegistry.withDefaults\(\) is the single list of record types, in classification order.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 124.32 Tm (Why it fits better than the simpler alternative: new SensorReadingAggregator\(\) in Main would be shorter, but then) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 111.12 Tm (Main knows every concrete aggregator and the mapping from record type to output file name, so a new type edits) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 97.92 Tm (Main. With the module as the factory for its own aggregator, that knowledge lives with the type, and the registry is) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 84.72 Tm (the one line that changes. It also makes the engine configurable for tests: a test registry holds only the modules) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 71.52 Tm (that test needs, and the chain order is data rather than code.) Tj ET
+0 g
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 17 0 R /MediaBox [0 0 612 792] /Resources 6 0 R /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 7508 >>
+stream
+BT 0.42 g /F1 8 Tf 1 0 0 1 56.00 755.60 Tm (Event Stream Analyzer - Design Document) Tj ET
+0 g
+0.78 G 0.4 w [] 0 d 56.00 748.00 m 556.00 748.00 l S [] 0 d
+BT 0.42 g /F1 8 Tf 1 0 0 1 531.16 37.60 Tm (page 2) Tj ET
+0 g
+BT 0.12 g /F2 11 Tf 1 0 0 1 56.00 725.20 Tm (2.3 Template Method - the recognise/consume skeleton) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 709.32 Tm (Where: core/AbstractAggregator.accept\(\) is final:) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 684.08 Tm (public final boolean accept\(ParsedRecord record\) {) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 672.68 Tm (    if \(record == null || !matches\(record\)\) return false;) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 661.28 Tm (    consume\(record\);) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 649.88 Tm (    return true;) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 638.48 Tm (}) Tj ET
+0 g
+0.955 g 1.00 G 0.0 w 56.00 627.80 500.00 69.00 re B
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 684.08 Tm (public final boolean accept\(ParsedRecord record\) {) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 672.68 Tm (    if \(record == null || !matches\(record\)\) return false;) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 661.28 Tm (    consume\(record\);) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 649.88 Tm (    return true;) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 638.48 Tm (}) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 614.12 Tm (Subclasses implement only matches\(\) \(are the required keys present and valid?\) and consume\(\) \(fold the record into) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 600.92 Tm (the accumulators\).) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 580.72 Tm (Why it fits better than the simpler alternative: letting every aggregator implement accept\(\) directly would repeat the) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 567.52 Tm (same guard three times and invite a subtle bug - an aggregator that consumes a record it only partly recognises, or) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 554.32 Tm (that returns true without consuming, silently breaking the chain contract for every type after it. Fixing the skeleton) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 541.12 Tm (once makes that class of mistake impossible and leaves subclasses holding only the two interesting decisions.) Tj ET
+0 g
+BT 0.12 g /F2 11 Tf 1 0 0 1 56.00 514.80 Tm (2.4 Strategy - input and output formats) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 498.92 Tm (Where: input/LineParser \(implemented by KeyValueLineParser\) and output/ResultWriter \(implemented by) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 485.72 Tm (JsonResultWriter\). Both are chosen in Main and injected; the engine holds a LineParser and never parses text itself,) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 472.52 Tm (and the aggregators hand back plain nested maps that any writer can render.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 452.32 Tm (Why it fits better than the simpler alternative: a static parseLine\(\) utility and a hard-coded writeJson\(\) call would) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 439.12 Tm (work today, but both anticipated changes - JSON Lines input, CSV output - would then mean editing working code) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 425.92 Tm (that three record types depend on. As strategies, each is a new class plus one wiring line, and both are trivially) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 412.72 Tm (faked in tests.) Tj ET
+0 g
+0.80 G 0.5 w [] 0 d 56.00 400.20 m 556.00 400.20 l S [] 0 d
+BT 0.12 g /F2 13.5 Tf 1 0 0 1 56.00 369.40 Tm (3. Consequences) Tj ET
+0 g
+0.930 g 0.72 G 0.3 w 56.00 339.00 500.00 20.20 re B
+BT 0.12 g /F2 8.2 Tf 1 0 0 1 61.00 347.64 Tm (Pattern) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 161.00 359.20 m 161.00 339.00 l S [] 0 d
+BT 0.12 g /F2 8.2 Tf 1 0 0 1 166.00 347.64 Tm (Benefits) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 361.00 359.20 m 361.00 339.00 l S [] 0 d
+BT 0.12 g /F2 8.2 Tf 1 0 0 1 366.00 347.64 Tm (Drawbacks / trade-offs) Tj ET
+0 g
+0.72 G 0.3 w 56.00 267.80 500.00 71.20 re S
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 61.00 327.44 Tm (Chain of Responsibility) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 161.00 339.00 m 161.00 267.80 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 327.44 Tm (No central switch; each type owns its own rule) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 317.24 Tm (next to its state; "skip unknown lines" is the) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 307.04 Tm (chain's natural fallthrough; types are independently) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 296.84 Tm (testable) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 361.00 339.00 m 361.00 267.80 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 327.44 Tm (Classification is implicit - to see why a line) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 317.24 Tm (landed in a type you read the links, not one table.) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 307.04 Tm (Order matters and is only documented in the) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 296.84 Tm (registry \(a line matching two types goes to the) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 286.64 Tm (first\). Cost is O\(types\) per line, which is irrelevant) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 276.44 Tm (at three types but worth noting) Tj ET
+0 g
+0.72 G 0.3 w 56.00 206.80 500.00 61.00 re S
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 61.00 256.24 Tm (Abstract Factory +) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 61.00 246.04 Tm (Registry) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 161.00 267.80 m 161.00 206.80 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 256.24 Tm (A new record type is one registry line plus its own) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 246.04 Tm (classes; Main names no concrete aggregator; tests) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 235.84 Tm (build small registries) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 361.00 267.80 m 361.00 206.80 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 256.24 Tm (More classes: each type carries a module) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 246.04 Tm (alongside its aggregator, which is) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 235.84 Tm (near-boilerplate for a type that will never vary.) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 225.64 Tm (One extra indirection from "which types exist" to) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 215.44 Tm ("what they do") Tj ET
+0 g
+0.72 G 0.3 w 56.00 135.60 500.00 71.20 re S
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 61.00 195.24 Tm (Template Method) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 161.00 206.80 m 161.00 135.60 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 195.24 Tm (The chain contract is enforced in one place;) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 185.04 Tm (subclasses shrink to two methods; a whole class) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 174.84 Tm (of bug becomes unexpressible) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 361.00 206.80 m 361.00 135.60 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 195.24 Tm (Inheritance couples every aggregator to the base) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 185.04 Tm (class, and the final accept\(\) forecloses an) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 174.84 Tm (aggregator that would want to consume a record) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 164.64 Tm (and pass it on \(e.g. a cross-cutting statistics) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 154.44 Tm (collector\). That would need the base class to) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 144.24 Tm (change, or the aggregator to skip it) Tj ET
+0 g
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 17 0 R /MediaBox [0 0 612 792] /Resources 6 0 R /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 6750 >>
+stream
+BT 0.42 g /F1 8 Tf 1 0 0 1 56.00 755.60 Tm (Event Stream Analyzer - Design Document) Tj ET
+0 g
+0.78 G 0.4 w [] 0 d 56.00 748.00 m 556.00 748.00 l S [] 0 d
+BT 0.42 g /F1 8 Tf 1 0 0 1 531.16 37.60 Tm (page 3) Tj ET
+0 g
+0.72 G 0.3 w 56.00 652.60 500.00 81.40 re S
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 61.00 722.44 Tm (Strategy \(parser, writer\)) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 161.00 734.00 m 161.00 652.60 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 722.44 Tm (Format changes are additive; the engine is) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 712.24 Tm (format-blind; both ends are easy to stub in tests) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 361.00 734.00 m 361.00 652.60 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 722.44 Tm (Two interfaces that have exactly one) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 712.24 Tm (implementation each today - speculative) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 702.04 Tm (generality, justified here only because the) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 691.84 Tm (assignment names both future formats.) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 681.64 Tm (Aggregator output must stay in a format-neutral) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 671.44 Tm (shape \(nested maps\), which is a looser contract) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 661.24 Tm (than typed result objects) Tj ET
+0 g
+0.72 G 0.3 w 56.00 581.40 500.00 71.20 re S
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 61.00 641.04 Tm (Overall) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 161.00 652.60 m 161.00 581.40 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 641.04 Tm (Parsing, classification, aggregation and output are) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 630.84 Tm (separable and separately tested \(48 tests\); the file) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 620.64 Tm (is streamed, so memory is bounded by retained) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 610.44 Tm (values, not file size) Tj ET
+0 g
+0.72 G 0.3 w [] 0 d 361.00 652.60 m 361.00 581.40 l S [] 0 d
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 641.04 Tm (~25 small classes for a task a single 300-line) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 630.84 Tm (file could do. Reading one record end-to-end) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 620.64 Tm (means visiting a module, an aggregator, the) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 610.44 Tm (engine and a writer. For a one-off script this) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 600.24 Tm (would be over-built; for a tool expected to grow in) Tj ET
+0 g
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 366.00 590.04 Tm (three named directions it is the point) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 563.72 Tm (A note on what is deliberately not a pattern: the statistics live in a plain stateless utility \(stats/Statistics,) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 550.52 Tm (stats/Numbers\). They have no variation to absorb, so wrapping them in a strategy would add indirection and buy) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 537.32 Tm (nothing.) Tj ET
+0 g
+0.80 G 0.5 w [] 0 d 56.00 524.80 m 556.00 524.80 l S [] 0 d
+BT 0.12 g /F2 13.5 Tf 1 0 0 1 56.00 494.00 Tm (4. Class diagram) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 476.12 Tm (See the rendered diagram on the next page \(class-diagram.svg\); the PlantUML source is docs/class-diagram.puml) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 462.92 Tm (and can be re-rendered with:) Tj ET
+0 g
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 437.68 Tm (java -jar plantuml.jar -tsvg docs/class-diagram.puml) Tj ET
+0 g
+0.955 g 1.00 G 0.0 w 56.00 427.00 500.00 23.40 re B
+BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 437.68 Tm (java -jar plantuml.jar -tsvg docs/class-diagram.puml) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 413.32 Tm (Pattern roles are labelled in the diagram:) Tj ET
+0 g
+BT 0.42 g /F1 9.6 Tf 1 0 0 1 59.00 393.12 Tm (-) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 70.00 393.12 Tm (Chain of Responsibility - AnalyzerEngine -> Aggregator links) Tj ET
+0 g
+BT 0.42 g /F1 9.6 Tf 1 0 0 1 59.00 379.92 Tm (-) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 70.00 379.92 Tm (Template Method - AbstractAggregator.accept\(\) \(final\) -> matches\(\) / consume\(\)) Tj ET
+0 g
+BT 0.42 g /F1 9.6 Tf 1 0 0 1 59.00 366.72 Tm (-) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 70.00 366.72 Tm (Abstract Factory - RecordTypeModule.newAggregator\(\)) Tj ET
+0 g
+BT 0.42 g /F1 9.6 Tf 1 0 0 1 59.00 353.52 Tm (-) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 70.00 353.52 Tm (Registry - RecordTypeRegistry) Tj ET
+0 g
+BT 0.42 g /F1 9.6 Tf 1 0 0 1 59.00 340.32 Tm (-) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 70.00 340.32 Tm (Strategy - LineParser \(input format\), ResultWriter \(output format\)) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 320.12 Tm (Classes marked <<future>> are the extension points discussed in section 5; they are not in the codebase.) Tj ET
+0 g
+0.80 G 0.5 w [] 0 d 56.00 307.60 m 556.00 307.60 l S [] 0 d
+BT 0.12 g /F2 13.5 Tf 1 0 0 1 56.00 276.80 Tm (5. Extensibility) Tj ET
+0 g
+BT 0.12 g /F2 11 Tf 1 0 0 1 56.00 252.80 Tm (5.1 A new record type: Network Logs \(bytes_in, bytes_out, interface\)) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 236.92 Tm (Add: types/network/NetworkLogAggregator extends AbstractAggregator - matches\(\) requires interface plus integer) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 223.72 Tm (bytes_in and bytes_out; consume\(\) accumulates per interface; result\(\) returns the totals \(and Statistics already) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 210.52 Tm (provides whatever percentiles or averages are wanted\). Plus types/network/NetworkLogModule implements) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 197.32 Tm (RecordTypeModule, returning outputName\(\) == "network".) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 177.12 Tm (Modify: one line in RecordTypeRegistry.withDefaults\(\): .register\(new NetworkLogModule\(\)\).) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 156.92 Tm (Untouched: AnalyzerEngine, Main, every parser, every writer, every existing record type. network.json appears) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 143.72 Tm (automatically, including the empty {} case, because Main iterates the registry rather than a hard-coded list of three) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 130.52 Tm (files. Placement in the registry list is the only decision: it sets chain order, which matters only if a line could) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 117.32 Tm (satisfy two types' rules.) Tj ET
+0 g
+BT 0.12 g /F2 11 Tf 1 0 0 1 56.00 91.00 Tm (5.2 A new input format: JSON Lines instead of key=value) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 75.12 Tm (Add: input/JsonLinesLineParser implements LineParser - parse each line as a JSON object and flatten it into the) Tj ET
+0 g
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 17 0 R /MediaBox [0 0 612 792] /Resources 6 0 R /Contents 11 0 R >>
+endobj
+13 0 obj
+<< /Length 2434 >>
+stream
+BT 0.42 g /F1 8 Tf 1 0 0 1 56.00 755.60 Tm (Event Stream Analyzer - Design Document) Tj ET
+0 g
+0.78 G 0.4 w [] 0 d 56.00 748.00 m 556.00 748.00 l S [] 0 d
+BT 0.42 g /F1 8 Tf 1 0 0 1 531.16 37.60 Tm (page 4) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 726.32 Tm (same Map<String, String> a ParsedRecord wraps, returning Optional.empty\(\) for a line that is not valid JSON \(the) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 713.12 Tm (engine then skips it, exactly as it skips a corrupted key=value line\).) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 692.92 Tm (Modify: the one line in Main that constructs the parser - realistically, via a new --format flag added to CliOptions) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 679.72 Tm (that selects between the two, which is the only place with a decision to make.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 659.52 Tm (Untouched: every aggregator, the engine, the registry, the writers. Because ParsedRecord is the format-neutral) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 646.32 Tm (boundary, no classification or aggregation code can tell the formats apart. \(Nested JSON would need a flattening) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 633.12 Tm (convention - e.g. sensor.name - decided inside the new parser alone.\)) Tj ET
+0 g
+BT 0.12 g /F2 11 Tf 1 0 0 1 56.00 606.80 Tm (5.3 A new output format: CSV in addition to JSON) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 590.92 Tm (Add: output/CsvResultWriter implements ResultWriter with extension\(\) == "csv", flattening the nested result map) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 577.72 Tm (into rows \(key per record type key, one column per statistic\).) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 557.52 Tm (Modify: Main to write with a list of writers rather than one - a --output-format flag in CliOptions \(json, csv, or both\),) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 544.32 Tm (then the existing loop over the registry runs once per selected writer. Both files are produced side by side; the JSON) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 531.12 Tm (path is unchanged.) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 510.92 Tm (Untouched: parsing, classification, aggregation, JsonWriter, JsonResultWriter. The aggregators' nested-map result) Tj ET
+0 g
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 497.72 Tm (is already format-neutral, which is what makes a second writer purely additive.) Tj ET
+0 g
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 17 0 R /MediaBox [0 0 612 792] /Resources 6 0 R /Contents 13 0 R >>
+endobj
+15 0 obj
+<< /Length 17337 >>
+stream
+BT 0.10 g /F2 13 Tf 1 0 0 1 40.00 577.60 Tm (Event Stream Analyzer - Class Diagram) Tj ET
+0 g
+BT 0.45 g /F1 7.4 Tf 1 0 0 1 40.00 564.08 Tm (Pattern roles are shown in italics above each class name. Light/dashed boxes are the extension points from section 5 and are not in the codebase.) Tj ET
+0 g
+0.78 G 0.5 w 32.00 422.00 206.00 128.00 re S
+BT 0.50 g /F4 7.2 Tf 1 0 0 1 38.00 540.24 Tm (cli) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 56.00 473.20 170.00 60.80 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 125.43 524.72 Tm (entry point) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 132.22 514.76 Tm (Main) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 56.00 511.50 m 226.00 511.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 504.96 Tm (+ main\(args\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 495.36 Tm (+ run\(args\) : int) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 485.76 Tm (wires parser+registry+writer) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 56.00 432.40 170.00 31.60 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 122.69 453.76 Tm (CliOptions) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 56.00 450.50 m 226.00 450.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 443.96 Tm (+ parse\(args\) : CliOptions) Tj ET
+0 g
+0.78 G 0.5 w 32.00 184.00 206.00 232.00 re S
+BT 0.50 g /F4 7.2 Tf 1 0 0 1 38.00 406.24 Tm (core \(engine\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 56.00 346.80 170.00 51.20 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 97.22 388.72 Tm (Chain of Responsibility driver) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 113.33 378.76 Tm (AnalyzerEngine) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 56.00 375.50 m 226.00 375.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 368.96 Tm (+ analyze\(file : Path\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 359.36 Tm (+ analyze\(src : Reader\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 56.00 275.20 170.00 60.80 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 128.70 326.72 Tm (Registry) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 105.35 316.76 Tm (RecordTypeRegistry) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 56.00 313.50 m 226.00 313.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 306.96 Tm (+ withDefaults\(\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 297.36 Tm (+ register\(module\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 287.76 Tm (+ modules\(\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 56.00 212.80 170.00 51.20 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 99.99 254.72 Tm (Chain of Responsibility link) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 97.53 244.76 Tm (<<interface>> Aggregator) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 56.00 241.50 m 226.00 241.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 234.96 Tm (+ accept\(rec\) : boolean) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 61.00 225.36 Tm (+ result\(\) : Map) Tj ET
+0 g
+0.78 G 0.5 w 250.00 184.00 206.00 366.00 re S
+BT 0.50 g /F4 7.2 Tf 1 0 0 1 256.00 540.24 Tm (core \(record types\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 262.00 471.20 182.00 60.80 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 328.47 522.72 Tm (Abstract Factory) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 294.18 512.76 Tm (<<interface>> RecordTypeModule) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 262.00 509.50 m 444.00 509.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 502.96 Tm (+ typeName\(\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 493.36 Tm (+ outputName\(\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 483.76 Tm (+ newAggregator\(\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 262.00 391.20 182.00 60.80 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 326.91 442.72 Tm (Template Method) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 319.72 432.76 Tm (AbstractAggregator) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 262.00 429.50 m 444.00 429.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 422.96 Tm (+ final accept\(rec\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 413.36 Tm (# matches\(rec\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 403.76 Tm (# consume\(rec\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 262.00 315.20 120.00 50.80 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 295.27 355.76 Tm (AnalysisResult) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 262.00 352.50 m 382.00 352.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 345.96 Tm (+ resultFor\(name\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 336.36 Tm (+ linesRead\(\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 267.00 326.76 Tm (+ linesSkipped\(\)) Tj ET
+0 g
+BT 0.20 g /F2 6.8 Tf 1 0 0 1 262.00 286.56 Tm (Adding a record type:) Tj ET
+0 g
+BT 0.35 g /F1 6.4 Tf 1 0 0 1 262.00 274.88 Tm (1. new XAggregator extends AbstractAggregator) Tj ET
+0 g
+BT 0.35 g /F1 6.4 Tf 1 0 0 1 262.00 265.28 Tm (2. new XModule implements RecordTypeModule) Tj ET
+0 g
+BT 0.35 g /F1 6.4 Tf 1 0 0 1 262.00 255.68 Tm (3. one line in RecordTypeRegistry.withDefaults\(\)) Tj ET
+0 g
+BT 0.35 g /F1 6.4 Tf 1 0 0 1 262.00 246.08 Tm (Nothing else changes - x.json appears by itself.) Tj ET
+0 g
+0.78 G 0.5 w 468.00 350.00 142.00 200.00 re S
+BT 0.50 g /F4 7.2 Tf 1 0 0 1 474.00 540.24 Tm (input) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 478.00 480.80 122.00 51.20 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 507.15 522.72 Tm (Strategy: input format) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 495.04 512.76 Tm (<<interface>> LineParser) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 478.00 509.50 m 600.00 509.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 502.96 Tm (+ parse\(line\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 493.36 Tm (+ formatName\(\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 478.00 451.00 122.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 502.85 456.76 Tm (KeyValueLineParser) Tj ET
+0 g
+1.000 g 0.55 G 0.7 w 478.00 415.00 122.00 26.00 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 513.06 431.72 Tm (future - section 5) Tj ET
+0 g
+BT 0.45 g /F2 7.8 Tf 1 0 0 1 500.75 421.76 Tm (JsonLinesLineParser) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 478.00 365.80 122.00 41.20 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 514.61 396.76 Tm (ParsedRecord) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 478.00 393.50 m 600.00 393.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 386.96 Tm (+ has / hasAll\(keys\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 377.36 Tm (+ getDouble / getLong) Tj ET
+0 g
+0.78 G 0.5 w 468.00 184.00 142.00 152.00 re S
+BT 0.50 g /F4 7.2 Tf 1 0 0 1 474.00 326.24 Tm (stats) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 478.00 257.20 122.00 60.80 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 497.12 308.72 Tm (utility - used by aggregators) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 522.12 298.76 Tm (Statistics) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 478.00 295.50 m 600.00 295.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 288.96 Tm (+ mean / median) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 279.36 Tm (+ populationStdDev) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 269.76 Tm (+ nearestRank\(p\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 478.00 202.40 122.00 41.60 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 530.49 234.72 Tm (utility) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 523.41 224.76 Tm (Numbers) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 478.00 221.50 m 600.00 221.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 214.96 Tm (+ round1\(value\)) Tj ET
+0 g
+0.78 G 0.5 w 622.00 350.00 142.00 200.00 re S
+BT 0.50 g /F4 7.2 Tf 1 0 0 1 628.00 540.24 Tm (output) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 632.00 480.80 122.00 51.20 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 659.36 522.72 Tm (Strategy: output format) Tj ET
+0 g
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 646.84 512.76 Tm (<<interface>> ResultWriter) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 632.00 509.50 m 754.00 509.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 637.00 502.96 Tm (+ write\(dir, name, d\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 637.00 493.36 Tm (+ extension\(\)) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 632.00 451.00 122.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 662.64 456.76 Tm (JsonResultWriter) Tj ET
+0 g
+1.000 g 0.55 G 0.7 w 632.00 415.00 122.00 26.00 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 667.06 431.72 Tm (future - section 5) Tj ET
+0 g
+BT 0.45 g /F2 7.8 Tf 1 0 0 1 664.75 421.76 Tm (CsvResultWriter) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 632.00 375.40 122.00 31.60 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 673.90 396.76 Tm (JsonWriter) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 632.00 393.50 m 754.00 393.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 637.00 386.96 Tm (+ toPrettyJson\(v\)) Tj ET
+0 g
+0.985 g 0.62 G 0.4 w 622.00 184.00 142.00 152.00 re B
+BT 0.15 g /F2 7 Tf 1 0 0 1 630.00 322.40 Tm (How a line is handled) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 308.88 Tm (1. AnalyzerEngine reads one) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 299.08 Tm (   line \(the file is streamed\).) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 289.28 Tm (2. LineParser turns it into a) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 279.48 Tm (   ParsedRecord, or drops it.) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 269.68 Tm (3. The record is offered to each) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 259.88 Tm (   Aggregator in turn; the first) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 250.08 Tm (   accept\(\) == true consumes it.) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 240.28 Tm (4. No match -> skipped silently.) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 230.48 Tm (5. ResultWriter writes one file) Tj ET
+0 g
+BT 0.30 g /F1 6.4 Tf 1 0 0 1 630.00 220.68 Tm (   per record type, {} if empty.) Tj ET
+0 g
+0.78 G 0.5 w 32.00 26.00 732.00 146.00 re S
+BT 0.50 g /F4 7.2 Tf 1 0 0 1 38.00 162.24 Tm (types \(one package per record type\)) Tj ET
+0 g
+0.990 g 0.20 G 0.5 w 56.00 138.00 170.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 95.76 143.76 Tm (SensorReadingAggregator) Tj ET
+0 g
+0.990 g 0.20 G 0.5 w 262.00 138.00 182.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 313.52 143.76 Tm (SensorReadingModule) Tj ET
+0 g
+0.990 g 0.20 G 0.5 w 56.00 106.00 170.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 99.97 111.76 Tm (DeviceEventAggregator) Tj ET
+0 g
+0.990 g 0.20 G 0.5 w 262.00 106.00 182.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 317.73 111.76 Tm (DeviceEventModule) Tj ET
+0 g
+0.990 g 0.20 G 0.5 w 56.00 74.00 170.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 96.93 79.76 Tm (AccessRecordAggregator) Tj ET
+0 g
+0.990 g 0.20 G 0.5 w 262.00 74.00 182.00 16.00 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 314.69 79.76 Tm (AccessRecordModule) Tj ET
+0 g
+1.000 g 0.55 G 0.7 w 56.00 32.00 170.00 26.00 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 115.06 48.72 Tm (future - section 5) Tj ET
+0 g
+BT 0.45 g /F2 7.8 Tf 1 0 0 1 100.79 38.76 Tm (NetworkLogAggregator) Tj ET
+0 g
+1.000 g 0.55 G 0.7 w 262.00 32.00 182.00 26.00 re B
+BT 0.45 g /F4 6.6 Tf 1 0 0 1 327.06 48.72 Tm (future - section 5) Tj ET
+0 g
+BT 0.45 g /F2 7.8 Tf 1 0 0 1 318.55 38.76 Tm (NetworkLogModule) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 478.00 112.80 122.00 41.20 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 505.25 143.76 Tm (<<enum>> Severity) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 478.00 140.50 m 600.00 140.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 133.96 Tm (CRITICAL > ERROR >) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 124.36 Tm (WARN > INFO) Tj ET
+0 g
+0.970 g 0.20 G 0.5 w 478.00 68.40 122.00 31.60 re B
+BT 0.10 g /F2 7.8 Tf 1 0 0 1 495.39 89.76 Tm (<<enum>> AccessResult) Tj ET
+0 g
+0.60 G 0.4 w [] 0 d 478.00 86.50 m 600.00 86.50 l S [] 0 d
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 79.96 Tm (GRANTED / DENIED) Tj ET
+0 g
+0.25 G 0.6 w [] 0 d 141.00 473.00 m 141.00 464.00 l S [] 0 d
+0.25 G 0.6 w 138.58 468.40 m 141.00 464.00 l 143.42 468.40 l S
+0.25 G 0.6 w [] 0 d 56.00 504.00 m 44.00 504.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 44.00 504.00 m 44.00 382.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 44.00 382.00 m 56.00 382.00 l S [] 0 d
+0.25 G 0.6 w 51.60 379.58 m 56.00 382.00 l 51.60 384.42 l S
+BT 0.40 g /F1 6.2 Tf 1 0 0 1 70.00 425.04 Tm (builds + runs) Tj ET
+0 g
+0.25 G 0.6 w [] 0 d 141.00 534.00 m 141.00 556.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 141.00 556.00 m 693.00 556.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 693.00 556.00 m 693.00 532.00 l S [] 0 d
+0.25 G 0.6 w 690.58 536.40 m 693.00 532.00 l 695.42 536.40 l S
+0.25 G 0.6 w [] 0 d 141.00 347.00 m 141.00 336.00 l S [] 0 d
+0.25 G 0.6 w 138.58 340.40 m 141.00 336.00 l 143.42 340.40 l S
+0.25 G 0.6 w [] 0 d 226.00 382.00 m 462.00 382.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 462.00 382.00 m 462.00 507.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 462.00 507.00 m 478.00 507.00 l S [] 0 d
+0.25 G 0.6 w 473.60 504.58 m 478.00 507.00 l 473.60 509.42 l S
+BT 0.40 g /F1 6.2 Tf 1 0 0 1 300.00 386.04 Tm (parser strategy) Tj ET
+0 g
+0.25 G 0.6 w [2 2] 0 d 226.00 356.00 m 262.00 356.00 l S [] 0 d
+0.25 G 0.6 w 257.60 353.58 m 262.00 356.00 l 257.60 358.42 l S
+BT 0.40 g /F1 6.2 Tf 1 0 0 1 228.00 361.04 Tm (produces) Tj ET
+0 g
+0.25 G 0.6 w [] 0 d 56.00 362.00 m 38.00 362.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 38.00 362.00 m 38.00 240.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 38.00 240.00 m 56.00 240.00 l S [] 0 d
+0.25 G 0.6 w 51.60 237.58 m 56.00 240.00 l 51.60 242.42 l S
+BT 0.40 g /F1 6.2 Tf 1 0 0 1 62.00 269.04 Tm (walks the chain) Tj ET
+0 g
+0.25 G 0.6 w [] 0 d 226.00 312.00 m 240.00 312.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 240.00 312.00 m 240.00 502.00 l S [] 0 d
+0.25 G 0.6 w [] 0 d 240.00 502.00 m 262.00 502.00 l S [] 0 d
+0.25 G 0.6 w 257.60 499.58 m 262.00 502.00 l 257.60 504.42 l S
+BT 0.40 g /F1 6.2 Tf 1 0 0 1 228.00 316.04 Tm (1..*) Tj ET
+0 g
+0.25 G 0.6 w [2 2] 0 d 262.00 482.00 m 247.00 482.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 247.00 482.00 m 247.00 248.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 247.00 248.00 m 226.00 248.00 l S [] 0 d
+0.25 G 0.6 w 230.40 250.42 m 226.00 248.00 l 230.40 245.58 l S
+BT 0.40 g /F1 6.2 Tf 1 0 0 1 170.00 269.04 Tm (creates) Tj ET
+0 g
+0.30 G 0.6 w [2 2] 0 d 262.00 412.00 m 254.00 412.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 254.00 412.00 m 254.00 254.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 254.00 254.00 m 230.00 254.00 l S [] 0 d
+0.30 G 1 g 0.6 w 230.00 254.00 m 235.20 256.86 l 235.20 251.14 l h B 0 g
+0.30 G 0.6 w [] 0 d 141.00 154.00 m 141.00 162.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 141.00 162.00 m 240.00 162.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 240.00 162.00 m 240.00 178.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 141.00 122.00 m 141.00 130.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 141.00 130.00 m 240.00 130.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 240.00 130.00 m 240.00 178.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 141.00 90.00 m 141.00 98.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 141.00 98.00 m 240.00 98.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 240.00 98.00 m 240.00 178.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 141.00 58.00 m 141.00 66.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 141.00 66.00 m 240.00 66.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 240.00 66.00 m 240.00 178.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 240.00 178.00 m 462.00 178.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 462.00 178.00 m 462.00 412.00 l S [] 0 d
+0.30 G 0.6 w [] 0 d 462.00 412.00 m 452.00 412.00 l S [] 0 d
+0.30 G 1 g 0.6 w 448.00 412.00 m 453.20 414.86 l 453.20 409.14 l h B 0 g
+0.30 G 0.6 w [2 2] 0 d 444.00 146.00 m 450.00 146.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 450.00 146.00 m 450.00 482.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 444.00 114.00 m 450.00 114.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 450.00 114.00 m 450.00 482.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 444.00 82.00 m 450.00 82.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 450.00 82.00 m 450.00 482.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 444.00 50.00 m 450.00 50.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 450.00 50.00 m 450.00 482.00 l S [] 0 d
+0.30 G 1 g 0.6 w 445.00 482.00 m 450.20 484.86 l 450.20 479.14 l h B 0 g
+0.30 G 0.6 w [] 0 d 539.00 467.00 m 539.00 479.00 l S [] 0 d
+0.30 G 1 g 0.6 w 539.00 479.00 m 541.86 473.80 l 536.14 473.80 l h B 0 g
+0.30 G 0.6 w [2 2] 0 d 600.00 433.00 m 606.00 433.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 606.00 433.00 m 606.00 492.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 606.00 492.00 m 602.00 492.00 l S [] 0 d
+0.30 G 1 g 0.6 w 602.00 492.00 m 607.20 494.86 l 607.20 489.14 l h B 0 g
+0.25 G 0.6 w [2 2] 0 d 600.00 507.00 m 614.00 507.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 614.00 507.00 m 614.00 387.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 614.00 387.00 m 602.00 387.00 l S [] 0 d
+0.25 G 0.6 w 606.40 389.42 m 602.00 387.00 l 606.40 384.58 l S
+BT 0.40 g /F1 6.2 Tf 1 0 0 1 556.00 412.04 Tm (creates) Tj ET
+0 g
+0.30 G 0.6 w [] 0 d 693.00 467.00 m 693.00 479.00 l S [] 0 d
+0.30 G 1 g 0.6 w 693.00 479.00 m 695.86 473.80 l 690.14 473.80 l h B 0 g
+0.30 G 0.6 w [2 2] 0 d 754.00 433.00 m 760.00 433.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 760.00 433.00 m 760.00 492.00 l S [] 0 d
+0.30 G 0.6 w [2 2] 0 d 760.00 492.00 m 756.00 492.00 l S [] 0 d
+0.30 G 1 g 0.6 w 756.00 492.00 m 761.20 494.86 l 761.20 489.14 l h B 0 g
+0.25 G 0.6 w [2 2] 0 d 632.00 459.00 m 626.00 459.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 626.00 459.00 m 626.00 397.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 626.00 397.00 m 630.00 397.00 l S [] 0 d
+0.25 G 0.6 w 625.60 394.58 m 630.00 397.00 l 625.60 399.42 l S
+0.25 G 0.6 w [2 2] 0 d 226.00 114.00 m 234.00 114.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 234.00 114.00 m 234.00 98.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 234.00 98.00 m 470.00 98.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 470.00 98.00 m 470.00 134.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 470.00 134.00 m 478.00 134.00 l S [] 0 d
+0.25 G 0.6 w 473.60 131.58 m 478.00 134.00 l 473.60 136.42 l S
+0.25 G 0.6 w [2 2] 0 d 226.00 82.00 m 236.00 82.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 236.00 82.00 m 236.00 66.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 236.00 66.00 m 466.00 66.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 466.00 66.00 m 466.00 84.00 l S [] 0 d
+0.25 G 0.6 w [2 2] 0 d 466.00 84.00 m 478.00 84.00 l S [] 0 d
+0.25 G 0.6 w 473.60 81.58 m 478.00 84.00 l 473.60 86.42 l S
+BT 0.45 g /F1 6.8 Tf 1 0 0 1 40.00 10.56 Tm (Legend:  solid line = association / dependency;   dashed line = implements, realises or creates;   hollow triangle = generalization \(points at the parent\).) Tj ET
+0 g
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 17 0 R /MediaBox [0 0 792 612] /Resources 6 0 R /Contents 15 0 R >>
+endobj
+17 0 obj
+<< /Type /Pages /Count 5 /Kids [8 0 R 10 0 R 12 0 R 14 0 R 16 0 R] >>
+endobj
+18 0 obj
+<< /Type /Catalog /Pages 17 0 R >>
+endobj
+xref
+0 19
+0000000000 65535 f 
+0000000015 00000 n 
+0000000112 00000 n 
+0000000214 00000 n 
+0000000309 00000 n 
+0000000414 00000 n 
+0000000514 00000 n 
+0000000597 00000 n 
+0000006774 00000 n 
+0000006879 00000 n 
+0000014439 00000 n 
+0000014545 00000 n 
+0000021348 00000 n 
+0000021455 00000 n 
+0000023942 00000 n 
+0000024049 00000 n 
+0000041440 00000 n 
+0000041547 00000 n 
+0000041633 00000 n 
+trailer
+<< /Size 19 /Root 18 0 R >>
+startxref
+41684
+%%EOF
