@@ -48,7 +48,7 @@ All three are always written; a type with no records gets `{}`.
 How the numbers are worked out, so you can reproduce them:
 
 - **Median**: middle value, or the average of the middle two when the count is even.
-- **Percentiles**: nearest rank, for N sorted values, the p-th percentile sits at index
+- **Percentiles**: nearest rank. For N sorted values the p-th percentile sits at index
   `ceil(p/100 * N) - 1`. For `[10, 20]` that makes the 50th percentile 10 while the median
   is 15. The two methods genuinely disagree and that's intended.
 - **Standard deviation**: population (divide by N).
@@ -103,6 +103,7 @@ codes.
 
 ## Design document
 
-`docs/design.pdf` covers the problem statement, the patterns and why, their trade-offs, the
-diagram, and what I'd have to touch to add network logs, JSON Lines input or CSV output.
+`docs/design.pdf` covers the problem statement, the patterns and why, their trade-offs,
+the class diagram, and what I'd have to touch to add network logs, JSON Lines input or
+CSV output.
 `docs/class-diagram.puml` is the diagram source.
