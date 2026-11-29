@@ -118,7 +118,8 @@ package stats {
     + {static} nearestRankPercentile(sorted, p) : long
   }
   class Numbers <<utility>> {
-    + {static} round1(value : double) : Number
+    + {static} rounded(value, integerWhenWhole) : Number
+    + {static} oneDecimal(value : double) : BigDecimal
   }
 }
 

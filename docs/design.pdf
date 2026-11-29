@@ -294,7 +294,7 @@ BT 0.12 g /F1 8.2 Tf 1 0 0 1 61.00 641.04 Tm (Overall) Tj ET
 0.72 G 0.3 w [] 0 d 161.00 652.60 m 161.00 581.40 l S [] 0 d
 BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 641.04 Tm (Parsing, classification, aggregation and output are) Tj ET
 0 g
-BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 630.84 Tm (separable and separately tested \(48 tests\); the file) Tj ET
+BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 630.84 Tm (separable and separately tested \(60 tests\); the file) Tj ET
 0 g
 BT 0.12 g /F1 8.2 Tf 1 0 0 1 166.00 620.64 Tm (is streamed, so memory is bounded by retained) Tj ET
 0 g
@@ -431,7 +431,7 @@ endobj
 << /Type /Page /Parent 17 0 R /MediaBox [0 0 612 792] /Resources 6 0 R /Contents 13 0 R >>
 endobj
 15 0 obj
-<< /Length 17337 >>
+<< /Length 17417 >>
 stream
 BT 0.10 g /F2 13 Tf 1 0 0 1 40.00 577.60 Tm (Event Stream Analyzer - Class Diagram) Tj ET
 0 g
@@ -584,13 +584,15 @@ BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 279.36 Tm (+ populationStdDev) Tj ET
 0 g
 BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 269.76 Tm (+ nearestRank\(p\)) Tj ET
 0 g
-0.970 g 0.20 G 0.5 w 478.00 202.40 122.00 41.60 re B
+0.970 g 0.20 G 0.5 w 478.00 192.80 122.00 51.20 re B
 BT 0.45 g /F4 6.6 Tf 1 0 0 1 530.49 234.72 Tm (utility) Tj ET
 0 g
 BT 0.10 g /F2 7.8 Tf 1 0 0 1 523.41 224.76 Tm (Numbers) Tj ET
 0 g
 0.60 G 0.4 w [] 0 d 478.00 221.50 m 600.00 221.50 l S [] 0 d
-BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 214.96 Tm (+ round1\(value\)) Tj ET
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 214.96 Tm (+ rounded\(v, asInt\)) Tj ET
+0 g
+BT 0.25 g /F3 6.3 Tf 1 0 0 1 483.00 205.36 Tm (+ oneDecimal\(v\)) Tj ET
 0 g
 0.78 G 0.5 w 622.00 350.00 142.00 200.00 re S
 BT 0.50 g /F4 7.2 Tf 1 0 0 1 628.00 540.24 Tm (output) Tj ET
@@ -823,11 +825,11 @@ xref
 0000021389 00000 n 
 0000023872 00000 n 
 0000023979 00000 n 
-0000041370 00000 n 
-0000041477 00000 n 
-0000041563 00000 n 
+0000041450 00000 n 
+0000041557 00000 n 
+0000041643 00000 n 
 trailer
 << /Size 19 /Root 18 0 R >>
 startxref
-41614
+41694
 %%EOF
