@@ -3,6 +3,7 @@ package com.codenest.eventstream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.codenest.eventstream.output.JsonWriter;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,27 @@ class JsonWriterTest {
                       "user-42"
                     ]
                   }
+                }
+                """;
+        assertEquals(expected, JsonWriter.toPrettyJson(root));
+    }
+
+    @Test
+    @DisplayName("a BigDecimal keeps its decimal place instead of collapsing to an integer")
+    void keepsDecimalScale() {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("std_dev", new BigDecimal("5.0"));
+        root.put("median", new BigDecimal("21.0"));
+        root.put("average", new BigDecimal("21.3"));
+        root.put("zero", new BigDecimal("0.0"));
+        root.put("count", 2L);
+        String expected = """
+                {
+                  "std_dev": 5.0,
+                  "median": 21.0,
+                  "average": 21.3,
+                  "zero": 0.0,
+                  "count": 2
                 }
                 """;
         assertEquals(expected, JsonWriter.toPrettyJson(root));

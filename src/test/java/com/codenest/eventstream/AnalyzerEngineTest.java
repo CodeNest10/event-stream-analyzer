@@ -72,6 +72,22 @@ class AnalyzerEngineTest {
     }
 
     @Test
+    @DisplayName("values Java would parse but the format forbids are skipped")
+    void skipsJavaNumericLiterals() throws IOException {
+        AnalysisResult result = analyze("""
+                ts=1 sensor=temp reading=5f
+                ts=2 sensor=temp reading=0x10
+                ts=3 sensor=temp reading=1e5
+                ts=4 user=u door=d result=GRANTED duration_ms=+5
+                ts=5 user=u door=d result=GRANTED duration_ms=0x10
+                """);
+        assertEquals(0, result.recordsClassified());
+        assertEquals(5, result.linesSkipped());
+        assertTrue(result.resultFor("sensors").isEmpty());
+        assertTrue(result.resultFor("access").isEmpty());
+    }
+
+    @Test
     @DisplayName("results are keyed by the output name each module declares")
     void outputNamesComeFromModules() throws IOException {
         AnalysisResult result = analyze(SAMPLE);

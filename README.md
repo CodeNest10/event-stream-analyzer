@@ -40,6 +40,10 @@ A line is classified by which keys it has, checked in this order:
 2. `device` + `severity` of CRITICAL/ERROR/WARN/INFO → device event
 3. `user` + `door` + `result` (GRANTED/DENIED) + integer `duration_ms` → access record
 
+Numbers have to be written plainly: `reading` matches `-?\d+(\.\d+)?` and `duration_ms`
+matches `-?\d+`. `Double.parseDouble` would otherwise accept `5f`, `0x1p3`, `1e5` and
+`+5`, none of which belong in this log, so those lines count as malformed.
+
 Anything else (corrupted text, a missing key, `reading=abc`) is skipped without a
 message, which is what the spec asks for.
 
@@ -55,10 +59,17 @@ How the numbers are worked out, so you can reproduce them:
   `ceil(p/100 * N) - 1`. For `[10, 20]` that makes the 50th percentile 10 while the median
   is 15. The two methods genuinely disagree and that's intended.
 - **Standard deviation**: population (divide by N).
-- **Rounding**: decimals to 1 place, half-up. Whole results print without a decimal
-  point, so `40` rather than `40.0`. The spec's written rule says exactly that, while its
-  example JSON shows `21.0`, `25.0` and `5.0`. I followed the written rule, so those
-  values come out of this program as `21`, `25` and `5`.
+- **Rounding**: everything is rounded half-up to 1 decimal place. Whether the decimal
+  point is then kept depends on how the readings were written, which is the rule that fits
+  every value in the spec's example JSON:
+  - `minimum`, `median`, `average` and `maximum` print without a decimal point only when
+    every reading for that sensor arrived as a whole number, with no `.` and no exponent.
+    So `humidity_percent` read as `40` and `50` gives `40`, `45`, `45`, `50`, while
+    `temperature_celsius` read with `18.5` and `25.0` gives `21.0` and `25.0`.
+  - A whole-number sensor whose average works out fractional still shows it: readings
+    `10` and `15` give an average of `12.5`.
+  - `std_dev` always keeps its decimal place, so `5.0` and `0.0`, never `5` or `0`.
+  - Counts, and the `duration_ms` figures in `access.json`, are integers throughout.
 - **Severity ties**: when a device has two severities with the same count, the higher one
   wins: CRITICAL > ERROR > WARN > INFO.
 - **`by_severity`** only lists levels that actually occurred.
@@ -93,17 +104,18 @@ memory, just whatever the aggregators hold on to.
 
 ## Tests
 
-48 tests under `src/test/java`. `mvn test`, or with names shown:
+60 tests under `src/test/java`. `mvn test`, or with names shown:
 
 ```bash
 mvn test -Dsurefire.useFile=false
 ```
 
-They cover the parser (quoted values, junk tokens, unterminated quotes, bad numbers),
-each aggregator including the tie-break and the per-door denial counting, the statistics
-in isolation, the JSON writer, the engine's skip counting, argument handling, and
-end-to-end runs that check the files on disk, including the empty cases and the exit
-codes.
+They cover the parser (quoted values, junk tokens, unterminated quotes, bad numbers,
+and values like `5f` or `0x10` that Java would parse but this format does not allow), each
+aggregator including the tie-break and the per-door denial counting, the number formatting
+rules above, the statistics in isolation, the JSON writer, the engine's skip counting,
+argument handling, and end-to-end runs that check the files on disk, including the empty
+cases and the exit codes.
 
 ## Design document
 

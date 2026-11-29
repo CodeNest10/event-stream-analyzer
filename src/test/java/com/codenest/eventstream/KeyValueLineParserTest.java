@@ -89,6 +89,31 @@ class KeyValueLineParserTest {
     }
 
     @Test
+    @DisplayName("Java number literals are not valid values in this log format")
+    void rejectsJavaNumericLiterals() {
+        for (String value : new String[] {"5f", "5d", "0x10", "1e5", "+5", "Infinity", "NaN"}) {
+            ParsedRecord record = parser.parse("ts=1 reading=" + value).orElseThrow();
+            assertTrue(record.getDouble("reading").isEmpty(), value + " must not parse");
+        }
+        for (String value : new String[] {"+5", "5L", "0x10", "1e5", " 5"}) {
+            ParsedRecord record = parser.parse("ts=1 duration_ms=" + value).orElseThrow();
+            assertTrue(record.getLong("duration_ms").isEmpty(), value + " must not parse");
+        }
+    }
+
+    @Test
+    @DisplayName("isIntegerLiteral tells whole readings from decimal ones")
+    void recognisesIntegerLiterals() {
+        ParsedRecord record = parser.parse("ts=1 whole=40 negative=-7 decimal=25.0 text=abc")
+                .orElseThrow();
+        assertTrue(record.isIntegerLiteral("whole"));
+        assertTrue(record.isIntegerLiteral("negative"));
+        assertFalse(record.isIntegerLiteral("decimal"));
+        assertFalse(record.isIntegerLiteral("text"));
+        assertFalse(record.isIntegerLiteral("missing"));
+    }
+
+    @Test
     @DisplayName("an empty value counts as absent")
     void emptyValueCountsAsAbsent() {
         ParsedRecord record = parser.parse("ts=1 sensor= reading=5").orElseThrow();

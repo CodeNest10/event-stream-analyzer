@@ -14,14 +14,23 @@ import java.util.TreeMap;
 /**
  * Sensor readings: a {@code sensor} name plus a numeric {@code reading}.
  *
- * <p>Sensor names are open-ended, so grouping is by whatever value turns up.
+ * <p>Sensor names are open-ended, so grouping is by whatever value turns up. Each sensor
+ * also remembers whether every reading arrived as a whole number, which decides how its
+ * figures are printed: a sensor read only in integers keeps integer output, one with any
+ * decimal reading prints a decimal place throughout.
  */
 public final class SensorReadingAggregator extends AbstractAggregator {
 
     static final String KEY_SENSOR = "sensor";
     static final String KEY_READING = "reading";
 
-    private final Map<String, List<Double>> readingsBySensor = new TreeMap<>();
+    /** Readings for one sensor, and whether they were all written as whole numbers. */
+    private static final class Series {
+        final List<Double> readings = new ArrayList<>();
+        boolean integersOnly = true;
+    }
+
+    private final Map<String, Series> seriesBySensor = new TreeMap<>();
 
     @Override
     protected boolean matches(ParsedRecord record) {
@@ -32,22 +41,30 @@ public final class SensorReadingAggregator extends AbstractAggregator {
     protected void consume(ParsedRecord record) {
         String sensor = record.get(KEY_SENSOR);
         double reading = record.getDouble(KEY_READING).orElseThrow();
-        readingsBySensor.computeIfAbsent(sensor, key -> new ArrayList<>()).add(reading);
+        Series series = seriesBySensor.computeIfAbsent(sensor, key -> new Series());
+        series.readings.add(reading);
+        if (!record.isIntegerLiteral(KEY_READING)) {
+            series.integersOnly = false;
+        }
     }
 
     @Override
     public Map<String, Object> result() {
         Map<String, Object> out = new LinkedHashMap<>();
-        for (Map.Entry<String, List<Double>> entry : readingsBySensor.entrySet()) {
-            List<Double> values = new ArrayList<>(entry.getValue());
+        for (Map.Entry<String, Series> entry : seriesBySensor.entrySet()) {
+            Series series = entry.getValue();
+            List<Double> values = new ArrayList<>(series.readings);
             Collections.sort(values);
+            boolean whole = series.integersOnly;
+
             Map<String, Object> stats = new LinkedHashMap<>();
             stats.put("count", (long) values.size());
-            stats.put("minimum", Numbers.round1(values.get(0)));
-            stats.put("median", Numbers.round1(Statistics.median(values)));
-            stats.put("average", Numbers.round1(Statistics.mean(values)));
-            stats.put("maximum", Numbers.round1(values.get(values.size() - 1)));
-            stats.put("std_dev", Numbers.round1(Statistics.populationStdDev(values)));
+            stats.put("minimum", Numbers.rounded(values.get(0), whole));
+            stats.put("median", Numbers.rounded(Statistics.median(values), whole));
+            stats.put("average", Numbers.rounded(Statistics.mean(values), whole));
+            stats.put("maximum", Numbers.rounded(values.get(values.size() - 1), whole));
+            // std_dev always carries a decimal place, even when it comes out whole.
+            stats.put("std_dev", Numbers.oneDecimal(Statistics.populationStdDev(values)));
             out.put(entry.getKey(), stats);
         }
         return out;

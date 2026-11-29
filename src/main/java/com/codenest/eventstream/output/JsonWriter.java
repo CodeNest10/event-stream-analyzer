@@ -81,6 +81,10 @@ public final class JsonWriter {
     }
 
     private static String formatNumber(Number number) {
+        if (number instanceof java.math.BigDecimal decimal) {
+            // The scale is deliberate: a value built at scale 1 prints as 21.0, not 21.
+            return decimal.toPlainString();
+        }
         if (number instanceof Double || number instanceof Float) {
             double d = number.doubleValue();
             if (d == Math.rint(d) && !Double.isInfinite(d)) {

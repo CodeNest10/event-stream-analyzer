@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.codenest.eventstream.stats.Numbers;
 import com.codenest.eventstream.stats.Statistics;
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,12 +64,29 @@ class StatisticsTest {
     }
 
     @Test
-    @DisplayName("round1 keeps whole numbers integral and rounds half-up otherwise")
+    @DisplayName("rounded() drops the decimal point on whole values only when allowed")
     void roundingShape() {
-        assertEquals(40L, Numbers.round1(40.0));
-        assertEquals(21.3, Numbers.round1(21.25));
-        assertEquals(2.7, Numbers.round1(2.6533));
-        assertEquals(-5L, Numbers.round1(-5.0));
-        assertEquals(0L, Numbers.round1(0.04));
+        assertEquals(40L, Numbers.rounded(40.0, true));
+        assertEquals(-5L, Numbers.rounded(-5.0, true));
+        assertEquals(0L, Numbers.rounded(0.04, true));
+        assertEquals(new BigDecimal("21.3"), Numbers.rounded(21.25, true));
+        assertEquals(new BigDecimal("2.7"), Numbers.rounded(2.6533, true));
+    }
+
+    @Test
+    @DisplayName("rounded() keeps the decimal point when integers are not allowed")
+    void roundingKeepsDecimalWhenAsked() {
+        assertEquals(new BigDecimal("40.0"), Numbers.rounded(40.0, false));
+        assertEquals(new BigDecimal("21.0"), Numbers.rounded(21.0, false));
+        assertEquals(new BigDecimal("21.3"), Numbers.rounded(21.25, false));
+    }
+
+    @Test
+    @DisplayName("oneDecimal() always keeps a decimal place, half-up")
+    void alwaysOneDecimal() {
+        assertEquals(new BigDecimal("5.0"), Numbers.oneDecimal(5.0));
+        assertEquals(new BigDecimal("0.0"), Numbers.oneDecimal(0.0));
+        assertEquals(new BigDecimal("2.7"), Numbers.oneDecimal(2.6533));
+        assertEquals(new BigDecimal("-5.0"), Numbers.oneDecimal(-5.0));
     }
 }
