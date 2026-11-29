@@ -18,6 +18,9 @@ java -jar target/analyzer.jar --file samples/events.txt --outdir results/
 doesn't exist. Missing arguments or an unreadable file exit with code 2; an I/O failure
 exits with 3. Bad *data* lines are not errors; they're skipped and the run continues.
 
+A one-line summary of how many lines were read, classified and skipped goes to stderr, so
+stdout stays empty and no individual bad line is ever reported.
+
 Without Maven:
 
 ```bash
@@ -53,8 +56,9 @@ How the numbers are worked out, so you can reproduce them:
   is 15. The two methods genuinely disagree and that's intended.
 - **Standard deviation**: population (divide by N).
 - **Rounding**: decimals to 1 place, half-up. Whole results print without a decimal
-  point, so `40` rather than `40.0`. The spec states this as a rule but then shows `5.0`
-  in an example; I went with the rule.
+  point, so `40` rather than `40.0`. The spec's written rule says exactly that, while its
+  example JSON shows `21.0`, `25.0` and `5.0`. I followed the written rule, so those
+  values come out of this program as `21`, `25` and `5`.
 - **Severity ties**: when a device has two severities with the same count, the higher one
   wins: CRITICAL > ERROR > WARN > INFO.
 - **`by_severity`** only lists levels that actually occurred.

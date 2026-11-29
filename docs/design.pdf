@@ -258,7 +258,7 @@ endobj
 << /Type /Page /Parent 17 0 R /MediaBox [0 0 612 792] /Resources 6 0 R /Contents 9 0 R >>
 endobj
 11 0 obj
-<< /Length 6751 >>
+<< /Length 6749 >>
 stream
 BT 0.42 g /F1 8 Tf 1 0 0 1 56.00 755.60 Tm (Event Stream Analyzer - Design Document) Tj ET
 0 g
@@ -322,9 +322,9 @@ BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 537.32 Tm (nothing.) Tj ET
 0.80 G 0.5 w [] 0 d 56.00 524.80 m 556.00 524.80 l S [] 0 d
 BT 0.12 g /F2 13.5 Tf 1 0 0 1 56.00 494.00 Tm (4. Class diagram) Tj ET
 0 g
-BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 476.12 Tm (See the rendered diagram on the next page \(class-diagram.svg\); the PlantUML source is docs/class-diagram.puml) Tj ET
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 476.12 Tm (The diagram is the last page of docs/design.pdf. The PlantUML source is docs/class-diagram.puml, which renders) Tj ET
 0 g
-BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 462.92 Tm (and can be re-rendered with:) Tj ET
+BT 0.12 g /F1 9.6 Tf 1 0 0 1 56.00 462.92 Tm (to the same structure with:) Tj ET
 0 g
 BT 0.18 g /F3 8.4 Tf 1 0 0 1 64.00 437.68 Tm (java -jar plantuml.jar -tsvg docs/class-diagram.puml) Tj ET
 0 g
@@ -819,15 +819,15 @@ xref
 0000006818 00000 n 
 0000014374 00000 n 
 0000014480 00000 n 
-0000021284 00000 n 
-0000021391 00000 n 
-0000023874 00000 n 
-0000023981 00000 n 
-0000041372 00000 n 
-0000041479 00000 n 
-0000041565 00000 n 
+0000021282 00000 n 
+0000021389 00000 n 
+0000023872 00000 n 
+0000023979 00000 n 
+0000041370 00000 n 
+0000041477 00000 n 
+0000041563 00000 n 
 trailer
 << /Size 19 /Root 18 0 R >>
 startxref
-41616
+41614
 %%EOF

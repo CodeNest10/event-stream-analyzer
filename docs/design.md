@@ -118,8 +118,8 @@ them in a strategy would add indirection and buy nothing.
 
 ## 4. Class diagram
 
-See the rendered diagram on the next page (`class-diagram.svg`); the PlantUML source is
-`docs/class-diagram.puml` and can be re-rendered with:
+The diagram is the last page of `docs/design.pdf`. The PlantUML source is
+`docs/class-diagram.puml`, which renders to the same structure with:
 
 ```bash
 java -jar plantuml.jar -tsvg docs/class-diagram.puml

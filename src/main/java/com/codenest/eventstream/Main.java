@@ -46,7 +46,9 @@ public final class Main {
                 Map<String, Object> data = result.resultFor(module.outputName());
                 writer.write(options.outputDirectory(), module.outputName(), data);
             }
-            System.out.printf(
+            // Summary goes to stderr so stdout stays empty: skipped lines are never
+            // reported individually, as the spec requires.
+            System.err.printf(
                     "Read %d line(s): %d classified, %d skipped. Wrote %d %s file(s) to %s%n",
                     result.linesRead(),
                     result.recordsClassified(),
